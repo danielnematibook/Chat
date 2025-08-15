@@ -1,47 +1,41 @@
-import { createServer } from 'http';
-import { Server } from 'socket.io';
+// ... (imports and config) ...
 
-const PORT = process.env.PORT || 5000;
-const CLIENT_URLS = ["http://localhost:5173", "http://localhost:5174", "http://localhost:5175"];
+app.post('/api/auth/register', async (req, res) => {
+    // Add displayName to destructuring
+    const { username, password, displayName } = req.body;
 
-const httpServer = createServer();
-const io = new Server(httpServer, {
-  cors: {
-    origin: CLIENT_URLS,
-    methods: ["GET", "POST"],
-    credentials: true
-  },
-  transports: ['websocket']
+    // Add validation for displayName and password length
+    if (!username || !password || !displayName) {
+        return res.status(400).json({ message: 'Username, password, and display name are required' });
+    }
+    if (password.length < 6) {
+        return res.status(400).json({ message: 'Password must be at least 6 characters long' });
+    }
+    if (users.find(u => u.username === username)) {
+        return res.status(400).json({ message: 'Username already exists' });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    // Add displayName to the new user object
+    const newUser = { id: userIdCounter++, username, password: hashedPassword, displayName };
+    users.push(newUser);
+    
+    console.log(`[REGISTER] New user: ${displayName} (${username})`);
+    res.status(201).json({ message: 'User registered successfully' });
 });
 
-io.on('connection', (socket) => {
-  console.log(`[CONNECTION] User connected: ${socket.id}`);
+app.post('/api/auth/login', async (req, res) => {
+    const { username, password } = req.body;
+    const user = users.find(u => u.username === username);
+    if (!user) return res.status(401).json({ message: 'Invalid credentials' });
 
-  socket.on('send_message', (data) => {
-    console.log(`[MESSAGE RECEIVED] from ${socket.id}:`, data.text);
-    socket.broadcast.emit('receive_message', data);
-    console.log(`[MESSAGE BROADCASTED]`);
-  });
-  
-  socket.on('edit_message', ({ messageId, newText }) => {
-    console.log(`[MESSAGE EDITED] ID ${messageId} to "${newText}"`);
-    io.emit('message_updated', { messageId, newText });
-  });
-
-  socket.on('typing', () => {
-    socket.broadcast.emit('typing');
-  });
-
-  socket.on('message_read', (data) => {
-    console.log(`[MESSAGE READ] by ${socket.id} for message ${data.messageId}`);
-    io.to(data.to).emit('message_read', { messageId: data.messageId });
-  });
-
-  socket.on('disconnect', () => {
-    console.log(`[DISCONNECT] User disconnected: ${socket.id}`);
-  });
+    const isPasswordCorrect = await bcrypt.compare(password, user.password);
+    if (!isPasswordCorrect) return res.status(401).json({ message: 'Invalid credentials' });
+    
+    // Add displayName to the token and user object
+    const userPayload = { id: user.id, username: user.username, displayName: user.displayName };
+    const token = jwt.sign(userPayload, JWT_SECRET, { expiresIn: '1h' });
+    
+    res.json({ token, user: userPayload });
 });
 
-httpServer.listen(PORT, () => {
-  console.log(`Server is listening on http://localhost:${PORT}`);
-});
