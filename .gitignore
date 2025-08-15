@@ -1,0 +1,15 @@
+# Dependencies
+/client/node_modules
+/server/node_modules
+
+# Vite build output
+/client/dist
+
+# IDE config & OS files
+.vscode/
+.DS_Store
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
